@@ -1,0 +1,75 @@
+pipeline:
+  name: Quality Gates
+  identifier: Quality_Gates
+  # Change these two to your own organization and project.
+  orgIdentifier: Playground
+  projectIdentifier: tidbits
+  properties:
+    ci:
+      codebase:
+        # Your GitHub connector, and your copy of this repo.
+        # The README explains what goes in both lines.
+        connectorRef: Github_Public
+        repoName: harness-community/ci-tidbits-quality-gates
+        build: <+input>
+  stages:
+    - stage:
+        name: Build
+        identifier: build
+        type: CI
+        spec:
+          cloneCodebase: true
+          platform:
+            os: Linux
+            arch: Amd64
+          # Harness Cloud: a fresh machine for every build.
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              # Gate 1: the linter finds a mistake, and the build stops.
+              - step:
+                  name: Lint Gate
+                  identifier: lint_gate
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: |-
+                      python3 -m pip install -q -r requirements.txt
+                      python3 -m ruff check .
+              - step:
+                  name: Run Tests
+                  identifier: run_tests
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: |-
+                      python3 -m pip install -q -r requirements.txt
+                      python3 -m pytest --junitxml=results.xml --cov=delivery --cov-report=term --cov-report=lcov:lcov.info
+                    # Shows the test results on the Tests tab.
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - results.xml
+              # Gate 2: coverage has to be more than 80%, or the build stops.
+              - step:
+                  name: Coverage Gate
+                  identifier: coverage_gate
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: |-
+                      curl -fsSL https://raw.githubusercontent.com/harness/cli/main/install.sh | sh -s -- --core --non-interactive --install-dir /usr/local/bin
+                      export PATH="/usr/local/bin:$PATH"
+                      harness push coverage
+                      harness execute coverage:wait_until --gt=80 --wait-timeout=1m
+              # Only runs when both gates pass.
+              - step:
+                  name: Release
+                  identifier: release
+                  type: Run
+                  spec:
+                    shell: Bash
+                    command: echo "Both gates passed. This is where you'd release."
