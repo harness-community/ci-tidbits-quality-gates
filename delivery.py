@@ -11,7 +11,7 @@ def standard_fee(weight):
 def express_fee(weight):
     """Twice the standard fee, plus 3 for a heavy parcel."""
     fee = standard_fee(weight) * 2
-    if wieght > 5:
+    if weight > 5:
         fee = fee + 3
     return fee
 
